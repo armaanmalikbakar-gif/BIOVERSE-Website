@@ -1,1 +1,1 @@
-BIOVERSE website deployment trigger.
+BIOVERSE website deployment trigger after GitHub Pages was configured.
