@@ -1,4 +1,5 @@
-name: Build BIOVERSE Android APK
+name: Build BIOVERSE Android Release APK
+
 on:
   workflow_dispatch:
   push:
@@ -7,26 +8,56 @@ on:
       - '*.gradle'
       - 'settings.gradle'
       - '.github/workflows/android-apk.yml'
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - name: Build debug APK
-        run: gradle assembleDebug
-      - name: Upload APK
+
+      - name: Create temporary release signing key
+        shell: bash
+        run: |
+          STORE_PASS="$(openssl rand -hex 24)"
+          KEY_PASS="$(openssl rand -hex 24)"
+          keytool -genkeypair -v \
+            -keystore "$RUNNER_TEMP/bioverse-release.jks" \
+            -storepass "$STORE_PASS" \
+            -keypass "$KEY_PASS" \
+            -alias bioverse-release \
+            -keyalg RSA -keysize 3072 -validity 3650 \
+            -dname "CN=BIOVERSE Release,O=BIOVERSE,C=IN"
+          echo "BIOVERSE_KEYSTORE_PATH=$RUNNER_TEMP/bioverse-release.jks" >> "$GITHUB_ENV"
+          echo "BIOVERSE_KEYSTORE_PASSWORD=$STORE_PASS" >> "$GITHUB_ENV"
+          echo "BIOVERSE_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        run: gradle --no-daemon clean assembleRelease
+
+      - name: Verify APK signature and alignment
+        shell: bash
+        run: |
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          $ANDROID_HOME/build-tools/35.0.0/apksigner verify --verbose "$APK"
+          $ANDROID_HOME/build-tools/35.0.0/zipalign -c -v 4 "$APK"
+
+      - name: Upload release APK
         uses: actions/upload-artifact@v4
         with:
-          name: BIOVERSE-Android-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: BIOVERSE-Android-Release-APK
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+          retention-days: 14
