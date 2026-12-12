@@ -33,6 +33,7 @@ jobs:
           STORE_PASS="$(openssl rand -hex 24)"
           KEY_PASS="$(openssl rand -hex 24)"
           keytool -genkeypair -v \
+            -storetype JKS \
             -keystore "$RUNNER_TEMP/bioverse-release.jks" \
             -storepass "$STORE_PASS" \
             -keypass "$KEY_PASS" \
